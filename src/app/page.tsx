@@ -1,19 +1,26 @@
-"use client"
-
+import Client from "@/components/Client"
 import {Button} from "@/components/ui/button"
-import React from "react"
-import {useTRPC} from "@/trpc/client"
-import {useQuery} from "@tanstack/react-query"
+import {getQueryClient, trpc} from "@/trpc/server"
+import {dehydrate, HydrationBoundary} from "@tanstack/react-query"
+import React, {Suspense} from "react"
 
-const HomePage = () => {
-  const trpc = useTRPC()
-  const {data} = useQuery(trpc.hello.queryOptions({name: "Sofiyullah"}))
+const HomePage = async () => {
+  const queryClient = getQueryClient()
+  void queryClient.prefetchQuery(
+    trpc.hello.queryOptions({
+      name: "Sofiyullah",
+    })
+  )
 
   return (
-    <div className='font-bold text-3xl text-center mt-10'>
-      <h1 className=''>{JSON.stringify(data)}</h1>
-      <Button variant={"default"}>Click Me</Button>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <div className='font-bold text-3xl text-center mt-10'>
+        <Suspense fallback={<div>Loading...</div>}>
+          <Client />
+        </Suspense>
+        <Button variant={"default"}>Click Me</Button>
+      </div>
+    </HydrationBoundary>
   )
 }
 
