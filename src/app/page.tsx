@@ -1,26 +1,26 @@
-import Client from "@/components/Client"
-import {Button} from "@/components/ui/button"
-import {getQueryClient, trpc} from "@/trpc/server"
-import {dehydrate, HydrationBoundary} from "@tanstack/react-query"
-import React, {Suspense} from "react"
+"use client"
 
-const HomePage = async () => {
-  const queryClient = getQueryClient()
-  void queryClient.prefetchQuery(
-    trpc.hello.queryOptions({
-      name: "Sofiyullah",
+import React from "react"
+import {useTRPC} from "@/trpc/client"
+import {useMutation} from "@tanstack/react-query"
+import {Button} from "@/components/ui/button"
+import {toast} from "sonner"
+
+const HomePage = () => {
+  const trpc = useTRPC()
+  const invoke = useMutation(
+    trpc.invoke.mutationOptions({
+      onSuccess: () => {
+        toast.success("Background job invoked successfully")
+      },
     })
   )
-
   return (
-    <HydrationBoundary state={dehydrate(queryClient)}>
-      <div className='font-bold text-3xl text-center mt-10'>
-        <Suspense fallback={<div>Loading...</div>}>
-          <Client />
-        </Suspense>
-        <Button variant={"default"}>Click Me</Button>
-      </div>
-    </HydrationBoundary>
+    <div className='flex items-center justify-center h-screen'>
+      <Button disabled={invoke.isPending} onClick={() => invoke.mutate({name: "Sofiyullah"})}>
+        Invoke Background Job
+      </Button>
+    </div>
   )
 }
 
