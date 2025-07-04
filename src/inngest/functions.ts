@@ -1,5 +1,5 @@
 import {inngest} from "./client"
-import {openai, createAgent, createTool, createNetwork} from "@inngest/agent-kit"
+import {createNetwork, createTool, createAgent, openai} from "@inngest/agent-kit"
 import {Sandbox} from "@e2b/code-interpreter"
 import {getSandbox, lastAssistantTextMessageContext} from "./utils"
 import z from "zod"
@@ -10,42 +10,56 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
     const sandbox = await Sandbox.create("vibe-ai-nextjs-dev")
     return sandbox.sandboxId
   })
+  const sandboxStatus = await step.run("get-sandbox-status", async () => {
+    const sandbox = await Sandbox.connect(sandboxId)
+    return sandbox.isRunning()
+  })
 
-  const codeAgent = createAgent({
-    name: "code-agent",
+  console.log({sandboxStatus})
+
+  const agent = createAgent({
+    name: "Coding Agent",
     description: "An expert coding agent",
     system: PROMPT,
-    model: openai({model: "gpt-4.1", defaultParameters: {temperature: 0.1}}),
+    model: openai({
+      model: "gpt-4.1",
+      defaultParameters: {
+        temperature: 0.1,
+      },
+    }),
     tools: [
+      // terminal use
       createTool({
         name: "terminal",
-        description: "use the terminal to run commands",
+        description: "Use the terminal to run commands",
         parameters: z.object({
           command: z.string(),
         }),
-        handler: async ({command}, {step}) => {
-          return await step?.run("terminal", async () => {
-            const buffer = {stdout: "", stderr: ""}
+        handler: async ({command}, {network}) => {
+          console.log("terminal < ", command)
+          const buffers = {stdout: "", stderr: ""}
 
-            try {
-              const sandbox = await getSandbox(sandboxId)
-              const result = await sandbox.commands.run(command, {
-                onStdout: (data) => {
-                  buffer.stdout += data
-                },
-                onStderr: (data) => {
-                  buffer.stderr += data
-                },
-              })
-
-              return result.stdout
-            } catch (error) {
-              console.error(`Command failed: ${error} \nstdout: ${buffer.stdout} \nstderr: ${buffer.stderr}`)
-              return `Command failed: ${error} \nstdout: ${buffer.stdout} \nstderr: ${buffer.stderr}`
-            }
-          })
+          try {
+            const sandbox = await getSandbox(sandboxId)
+            const result = await sandbox.commands.run(command, {
+              onStdout: (data: string) => {
+                // console.log("terminal stdout >", data);
+                buffers.stdout += data
+              },
+              onStderr: (data: string) => {
+                // console.log("terminal stderr >", data);
+                buffers.stderr += data
+              },
+            })
+            console.log("terminal result >", result.stdout)
+            return result.stdout
+          } catch (e) {
+            console.error(`Command failed: ${e} \nstdout: ${buffers.stdout}\nstderr: ${buffers.stderr}`)
+            return `Command failed: ${e} \nstdout: ${buffers.stdout}\nstderr: ${buffers.stderr}`
+          }
         },
       }),
+      // create or update file
       createTool({
         name: "createOrUpdateFiles",
         description: "Create or update files in the sandbox",
@@ -57,56 +71,49 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
             })
           ),
         }),
-        handler: async ({files}, {step, network}) => {
-          const newfiles = await step?.run("createOrUpdateFiles", async () => {
-            try {
-              const updatedFiles = network.state.data.files || {}
-              const sandbox = await getSandbox(sandboxId)
-
-              for (const file of files) {
-                await sandbox.files.write(file.path, file.content)
-                updatedFiles[file.path] = file.content
-              }
-              return updatedFiles
-            } catch (error) {
-              console.error(`Failed to create or update files: ${error}`)
-              return `Failed to create or update files: ${error}`
+        handler: async ({files}, {network}) => {
+          console.log(
+            "createOrUpdateFiles <",
+            files.map((f) => f.path)
+          )
+          try {
+            const sandbox = await getSandbox(sandboxId)
+            for (const file of files) {
+              await sandbox.files.write(file.path, file.content)
             }
-          })
-
-          if (typeof newfiles === "object") {
-            network.state.data.files = newfiles
+            return `Files created or updated: ${files.map((f) => f.path).join(", ")}`
+          } catch (e) {
+            console.error("error", e)
+            return "Error: " + e
           }
         },
       }),
-
+      // read files
       createTool({
         name: "readFiles",
         description: "Read files from the sandbox",
         parameters: z.object({
           files: z.array(z.string()),
         }),
-        handler: async ({files}, {step}) => {
-          return await step?.run("readFiles", async () => {
-            try {
-              const sandbox = await getSandbox(sandboxId)
-              const contents = []
-              for (const file of files) {
-                const fileContent = await sandbox.files.read(file)
-                contents.push({path: file, content: fileContent})
-              }
-              return JSON.stringify(contents)
-            } catch (error) {
-              console.error(`Failed to read files: ${error}`)
-              return `Failed to read files: ${error}`
+        handler: async ({files}, {network}) => {
+          console.log("readFiles <", files)
+          try {
+            const sandbox = await getSandbox(sandboxId)
+            const contents = []
+            for (const file of files) {
+              const content = await sandbox.files.read(file)
+              contents.push({path: file, content})
             }
-          })
+            return JSON.stringify(contents)
+          } catch (e) {
+            console.error("error", e)
+            return "Error: " + e
+          }
         },
       }),
     ],
     lifecycle: {
       onResponse: async ({result, network}) => {
-        console.log({what_is_result: result})
         const lastAssistantMsgText = lastAssistantTextMessageContext(result)
         if (lastAssistantMsgText && network) {
           if (lastAssistantMsgText.includes("<task_summary>")) {
@@ -121,19 +128,22 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
 
   const network = createNetwork({
     name: "coding-agent-network",
-    agents: [codeAgent],
-    defaultModel: openai({model: "gpt-4.1", defaultParameters: {temperature: 0.1}}),
+    agents: [agent],
     maxIter: 15,
-    router: async ({network}) => {
-      const summary = network.state.data.summary
+    defaultRouter: ({network, callCount}) => {
+      console.log(` --- Iteration #${callCount} ---`)
+      const summary = network?.state.data.summary
+
       if (summary) {
         return
       }
-      return codeAgent
+
+      return agent
     },
   })
 
   const result = await network.run(event.data.value)
+
   console.log(result)
 
   const sandboxUrl = await step.run("get-sandbox-url", async () => {
@@ -141,5 +151,5 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
     const host = sandbox.getHost(3000)
     return `https://${host}`
   })
-  return {url: sandboxUrl, title: "Fragment", files: network.state.data.files, summary: network.state.data.summary}
+  return {url: sandboxUrl, summary: result.state.data.summary, files: result.state.data.files}
 })
