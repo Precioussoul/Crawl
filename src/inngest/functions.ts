@@ -4,6 +4,7 @@ import {Sandbox} from "@e2b/code-interpreter"
 import {getSandbox, lastAssistantTextMessageContext} from "./utils"
 import z from "zod"
 import {PROMPT} from "@/prompt"
+import {prisma} from "@/lib/db"
 
 export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "test/hello.world"}, async ({event, step}) => {
   const sandboxId = await step.run("get-sandbox-id", async () => {
@@ -77,11 +78,18 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
             files.map((f) => f.path)
           )
           try {
+            const updatedFiles = network?.state.data.files || {}
             const sandbox = await getSandbox(sandboxId)
             for (const file of files) {
               await sandbox.files.write(file.path, file.content)
+              updatedFiles[file.path] = file.content
             }
-            return `Files created or updated: ${files.map((f) => f.path).join(", ")}`
+
+            if (network) {
+              network.state.data.files = updatedFiles
+            }
+            console.log(`Files created or updated: ${files.map((f) => f.path).join(", ")}`)
+            return updatedFiles
           } catch (e) {
             console.error("error", e)
             return "Error: " + e
@@ -151,5 +159,29 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
     const host = sandbox.getHost(3000)
     return `https://${host}`
   })
+
+  await step.run("save-result", async () => {
+    try {
+      const fragment = await prisma.message.create({
+        data: {
+          content: result.state.data.summary,
+          role: "ASSISTANT",
+          type: "RESULT",
+          fragment: {
+            create: {
+              sandboxUrl,
+              title: "Sandbox",
+              files: result.state.data.files,
+            },
+          },
+        },
+      })
+
+      return fragment
+    } catch (error) {
+      console.error("error", error)
+    }
+  })
+
   return {url: sandboxUrl, summary: result.state.data.summary, files: result.state.data.files}
 })
