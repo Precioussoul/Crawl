@@ -1,12 +1,17 @@
 import {inngest} from "./client"
-import {createNetwork, createTool, createAgent, openai} from "@inngest/agent-kit"
+import {createNetwork, createTool, createAgent, openai, type Tool} from "@inngest/agent-kit"
 import {Sandbox} from "@e2b/code-interpreter"
 import {getSandbox, lastAssistantTextMessageContext} from "./utils"
 import z from "zod"
 import {PROMPT} from "@/prompt"
 import {prisma} from "@/lib/db"
 
-export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "test/hello.world"}, async ({event, step}) => {
+interface AgentState {
+  summary: string
+  files: {[path: string]: string}
+}
+
+export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {event: "code-agent/run"}, async ({event, step}) => {
   const sandboxId = await step.run("get-sandbox-id", async () => {
     const sandbox = await Sandbox.create("vibe-ai-nextjs-dev")
     return sandbox.sandboxId
@@ -18,7 +23,7 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
 
   console.log({sandboxStatus})
 
-  const agent = createAgent({
+  const agent = createAgent<AgentState>({
     name: "Coding Agent",
     description: "An expert coding agent",
     system: PROMPT,
@@ -72,7 +77,7 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
             })
           ),
         }),
-        handler: async ({files}, {network}) => {
+        handler: async ({files}, {network}: Tool.Options<AgentState>) => {
           console.log(
             "createOrUpdateFiles <",
             files.map((f) => f.path)
@@ -151,8 +156,9 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
   })
 
   const result = await network.run(event.data.value)
-
   console.log(result)
+
+  const isError = !result.state.data.summary || Object.keys(result.state.data.files || {}).length === 0
 
   const sandboxUrl = await step.run("get-sandbox-url", async () => {
     const sandbox = await getSandbox(sandboxId)
@@ -162,8 +168,20 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
 
   await step.run("save-result", async () => {
     try {
-      const fragment = await prisma.message.create({
+      if (isError) {
+        return await prisma.message.create({
+          data: {
+            projectId: event.data.projectId,
+            content: "Something went wrong. Please try again.",
+            role: "ASSISTANT",
+            type: "ERROR",
+          },
+        })
+      }
+
+      return await prisma.message.create({
         data: {
+          projectId: event.data.projectId,
           content: result.state.data.summary,
           role: "ASSISTANT",
           type: "RESULT",
@@ -176,8 +194,6 @@ export const helloWorld = inngest.createFunction({id: "hello-world"}, {event: "t
           },
         },
       })
-
-      return fragment
     } catch (error) {
       console.error("error", error)
     }
