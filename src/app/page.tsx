@@ -6,6 +6,7 @@ import {useMutation, useQuery} from "@tanstack/react-query"
 import {Button} from "@/components/ui/button"
 import {toast} from "sonner"
 import {Input} from "@/components/ui/input"
+import Link from "next/link"
 
 const HomePage = () => {
   const [value, setValue] = useState("")
@@ -29,7 +30,9 @@ const HomePage = () => {
       <div className='flex flex-col gap-2'>
         {data?.map((project) => (
           <div key={project.id} className='flex gap-2'>
-            <div className='flex-1'>{project.name}</div>
+            <Link href={`/projects/${project.id}`}>
+              <div className='flex-1'>{project.name}</div>
+            </Link>
           </div>
         ))}
       </div>
