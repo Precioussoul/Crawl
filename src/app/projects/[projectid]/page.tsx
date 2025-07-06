@@ -1,14 +1,21 @@
-"use client"
+import {getQueryClient, trpc} from "@/trpc/server"
+import {dehydrate, HydrationBoundary} from "@tanstack/react-query"
+import ProjectView from "../ui/views/project-view"
+import {Suspense} from "react"
 
-import {useParams} from "next/navigation"
+const ProjectDetailPage = async ({params}: {params: Promise<{projectid: string}>}) => {
+  const {projectid} = await params
 
-const ProjectDetailPage = async ({params}: {params: {projectid: string}}) => {
-  const {projectid} = params
+  const queryClient = getQueryClient()
+  void queryClient.prefetchQuery(trpc.messages.list.queryOptions({projectId: projectid}))
+  void queryClient.prefetchQuery(trpc.projects.getOne.queryOptions({id: projectid}))
+
   return (
-    <div>
-      <h1>Project Detail</h1>
-      <p>{projectid}</p>
-    </div>
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <Suspense fallback={<div>Loading...</div>}>
+        <ProjectView projectId={projectid} />
+      </Suspense>
+    </HydrationBoundary>
   )
 }
 
