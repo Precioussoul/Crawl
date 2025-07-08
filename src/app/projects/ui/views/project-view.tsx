@@ -4,6 +4,7 @@ import {ResizablePanel, ResizableHandle, ResizablePanelGroup} from "@/components
 import MessagesContainer from "./components/messages-container"
 import {Fragment} from "@/generated/prisma"
 import ProjectHeader from "./components/project-header"
+import FragmentWeb from "./components/fragment-web"
 
 const ProjectView = ({projectId}: {projectId: string}) => {
   const [activeFragment, setActiveFragment] = useState<Fragment | null>(null)
@@ -21,7 +22,7 @@ const ProjectView = ({projectId}: {projectId: string}) => {
         </ResizablePanel>
         <ResizableHandle withHandle />
         <ResizablePanel defaultSize={65} minSize={50}>
-          TODO: Preview
+          {activeFragment && <FragmentWeb data={activeFragment} />}
         </ResizablePanel>
       </ResizablePanelGroup>
     </div>
