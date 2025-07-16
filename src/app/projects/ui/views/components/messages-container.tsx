@@ -18,14 +18,23 @@ const MessagesContainer = ({
 }) => {
   const trpc = useTRPC()
   const bottomRef = useRef<HTMLDivElement>(null)
-  const {data: messages} = useSuspenseQuery(trpc.messages.list.queryOptions({projectId}))
+  const lastAssistantMessageRef = useRef<string | null>(null)
+  const {data: messages} = useSuspenseQuery(
+    trpc.messages.list.queryOptions(
+      {projectId},
+      {
+        refetchInterval: 5000,
+      }
+    )
+  )
 
-  // useEffect(() => {
-  //   const lastAssistantMessage = messages.findLast((message) => message.role === "ASSISTANT")
-  //   if (lastAssistantMessage) {
-  //     setActiveFragment(lastAssistantMessage.fragment)
-  //   }
-  // }, [messages, setActiveFragment])
+  useEffect(() => {
+    const lastAssistantMessage = messages.findLast((message) => message.role === "ASSISTANT")
+    if (lastAssistantMessage?.fragment && lastAssistantMessage.id !== lastAssistantMessageRef.current) {
+      setActiveFragment(lastAssistantMessage.fragment)
+      lastAssistantMessageRef.current = lastAssistantMessage.id
+    }
+  }, [messages, setActiveFragment])
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({behavior: "smooth"})
