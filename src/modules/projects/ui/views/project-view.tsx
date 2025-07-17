@@ -42,7 +42,7 @@ const ProjectView = ({projectId}: {projectId: string}) => {
                 </TabsTrigger>
               </TabsList>
               <div className='ml-auto flex items-center gap-x-2'>
-                <Button asChild variant='default' size='sm'>
+                <Button asChild variant='tertiary' size='sm'>
                   <Link href={"/pricing"}>
                     <CrownIcon className='mr-2' />
                     <span>Upgrade</span>
