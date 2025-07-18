@@ -12,8 +12,7 @@ const ShimmerMessages = () => {
     "Crafting components...",
     "Optimizing layout...",
     "Adding final touches...",
-    "Almost ready...",
-    "Done!",
+    "Almost done...",
   ]
 
   const [currentMessageIndex, setCurrentMessageIndex] = useState(0)

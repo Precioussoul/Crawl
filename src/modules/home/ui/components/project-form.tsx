@@ -13,7 +13,9 @@ import {useMutation, useQueryClient} from "@tanstack/react-query"
 import {toast} from "sonner"
 import {useRouter} from "next/navigation"
 import {PROJECT_TEMPLATES} from "../../constants"
-import ProjectList from "./project-list"
+import {useClerk} from "@clerk/nextjs"
+import {useCurrentTheme} from "@/hooks/use-current-theme"
+import {dark} from "@clerk/themes"
 
 const schema = z.object({
   value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
@@ -23,6 +25,8 @@ const ProjectForm = () => {
   const trpc = useTRPC()
   const queryclient = useQueryClient()
   const router = useRouter()
+  const clerk = useClerk()
+  const currentTheme = useCurrentTheme()
 
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
@@ -41,6 +45,17 @@ const ProjectForm = () => {
       },
       onError: (error) => {
         toast.error(error.message)
+
+        if (error.data?.code === "UNAUTHORIZED") {
+          clerk.openSignIn({
+            appearance: {
+              baseTheme: currentTheme === "dark" ? dark : undefined,
+              elements: {
+                cardBox: "border! shadow-none! rounded-lg!",
+              },
+            },
+          })
+        }
       },
     })
   )

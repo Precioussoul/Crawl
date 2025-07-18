@@ -11,6 +11,7 @@ import {CodeIcon, CrownIcon, EyeIcon} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import CodeView from "@/components/code-view"
 import FileExplorer from "@/components/file-explorer"
+import UserControl from "@/components/user-control"
 
 const ProjectView = ({projectId}: {projectId: string}) => {
   const [activeFragment, setActiveFragment] = useState<Fragment | null>(null)
@@ -48,6 +49,7 @@ const ProjectView = ({projectId}: {projectId: string}) => {
                     <span>Upgrade</span>
                   </Link>
                 </Button>
+                <UserControl />
               </div>
             </div>
             <TabsContent value='preview'>{activeFragment && <FragmentWeb data={activeFragment} />}</TabsContent>
