@@ -9,8 +9,9 @@ import {Form, FormField} from "@/components/ui/form"
 import {ArrowUpIcon, Loader2Icon} from "lucide-react"
 import {Button} from "@/components/ui/button"
 import {useTRPC} from "@/trpc/client"
-import {useMutation, useQueryClient} from "@tanstack/react-query"
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query"
 import {toast} from "sonner"
+import Usage from "./usage"
 
 const schema = z.object({
   value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
@@ -19,12 +20,16 @@ const schema = z.object({
 const MessageForm = ({projectId}: {projectId: string}) => {
   const trpc = useTRPC()
   const queryclient = useQueryClient()
+
+  const {data: usageStatus} = useQuery(trpc.usage.status.queryOptions())
+
   const form = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       value: "",
     },
   })
+
   const createMessage = useMutation(
     trpc.messages.create.mutationOptions({
       onSuccess: () => {
@@ -48,10 +53,11 @@ const MessageForm = ({projectId}: {projectId: string}) => {
   const [isFocused, setIsFocused] = useState(false)
   const isPending = createMessage.isPending
   const isButtonDisabled = isPending || !form.formState.isValid
-  const showUsage = false
+  const showUsage = !!usageStatus
 
   return (
     <Form {...form}>
+      {showUsage && <Usage points={usageStatus?.remainingPoints} msBeforeNext={usageStatus?.msBeforeNext} />}
       <form onSubmit={form.handleSubmit(onSubmit)} className='w-full'>
         <div className={cn("relative border p-4 pt-1 rounded-xl dark:bg-sidebar transition-all", isFocused && "shadow-xs", showUsage && "rounded-t-none")}>
           <FormField
