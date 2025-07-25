@@ -2,15 +2,19 @@ import {RateLimiterPrisma} from "rate-limiter-flexible"
 import {prisma} from "@/lib/db"
 import {auth} from "@clerk/nextjs/server"
 
-const FREE_POINTS = 5
+const FREE_POINTS = 1
+const PRO_POINTS = 100
 const DURATION = 30 * 24 * 60 * 60
 const GENERATION_COST = 1
 
 export async function getUsageTracker() {
+  const {has} = await auth()
+  const hasPremiumAccess = has({plan: "pro"})
+
   const usageTracker = new RateLimiterPrisma({
     storeClient: prisma,
     tableName: "Usage",
-    points: FREE_POINTS,
+    points: hasPremiumAccess ? PRO_POINTS : FREE_POINTS,
     duration: DURATION,
   })
 

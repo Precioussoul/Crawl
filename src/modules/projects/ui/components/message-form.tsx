@@ -12,6 +12,7 @@ import {useTRPC} from "@/trpc/client"
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query"
 import {toast} from "sonner"
 import Usage from "./usage"
+import {useRouter} from "next/navigation"
 
 const schema = z.object({
   value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
@@ -20,6 +21,7 @@ const schema = z.object({
 const MessageForm = ({projectId}: {projectId: string}) => {
   const trpc = useTRPC()
   const queryclient = useQueryClient()
+  const router = useRouter()
 
   const {data: usageStatus} = useQuery(trpc.usage.status.queryOptions())
 
@@ -35,10 +37,14 @@ const MessageForm = ({projectId}: {projectId: string}) => {
       onSuccess: () => {
         form.reset()
         queryclient.invalidateQueries(trpc.messages.list.queryOptions({projectId}))
-        // TODO: invalidate usage status
+        queryclient.invalidateQueries(trpc.usage.status.queryOptions())
       },
       onError: (error) => {
         toast.error(error.message)
+
+        if (error?.data?.code === "TOO_MANY_REQUESTS") {
+          router.push("/pricing")
+        }
       },
     })
   )
@@ -49,6 +55,8 @@ const MessageForm = ({projectId}: {projectId: string}) => {
       value: values.value,
     })
   }
+
+  console.log({usageStatus})
 
   const [isFocused, setIsFocused] = useState(false)
   const isPending = createMessage.isPending

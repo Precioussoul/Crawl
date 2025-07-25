@@ -12,10 +12,14 @@ import {Button} from "@/components/ui/button"
 import CodeView from "@/components/code-view"
 import FileExplorer from "@/components/file-explorer"
 import UserControl from "@/components/user-control"
+import {useAuth} from "@clerk/nextjs"
 
 const ProjectView = ({projectId}: {projectId: string}) => {
   const [activeFragment, setActiveFragment] = useState<Fragment | null>(null)
   const [tabstate, setTabState] = useState<"preview" | "code">("preview")
+
+  const {has} = useAuth()
+  const hasPremiumAccess = has?.({plan: "pro"})
 
   return (
     <div className='h-screen'>
@@ -43,12 +47,14 @@ const ProjectView = ({projectId}: {projectId: string}) => {
                 </TabsTrigger>
               </TabsList>
               <div className='ml-auto flex items-center gap-x-2'>
-                <Button asChild variant='tertiary' size='sm'>
-                  <Link href={"/pricing"}>
-                    <CrownIcon className='mr-2' />
-                    <span>Upgrade</span>
-                  </Link>
-                </Button>
+                {!hasPremiumAccess && (
+                  <Button asChild variant='tertiary' size='sm'>
+                    <Link href={"/pricing"}>
+                      <CrownIcon className='mr-2' />
+                      <span>Upgrade</span>
+                    </Link>
+                  </Button>
+                )}
                 <UserControl />
               </div>
             </div>
