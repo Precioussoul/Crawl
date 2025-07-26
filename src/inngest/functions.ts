@@ -1,10 +1,10 @@
 import {inngest} from "./client"
-import {createNetwork, createTool, createAgent, openai, type Tool} from "@inngest/agent-kit"
+import {createNetwork, createTool, createAgent, openai, type Tool, Message, createState} from "@inngest/agent-kit"
 import {Sandbox} from "@e2b/code-interpreter"
-import {getSandbox, lastAssistantTextMessageContext} from "./utils"
+import {getSandbox, lastAssistantTextMessageContext, parseAgentOutput} from "./utils"
 import z from "zod"
-import {PROMPT} from "@/prompt"
 import {prisma} from "@/lib/db"
+import {PROMPT, FRAGMENT_TITLE_PROMPT, RESPONSE_PROMPT} from "@/prompts"
 
 interface AgentState {
   summary: string
@@ -22,6 +22,37 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
   })
 
   console.log({sandboxStatus})
+
+  const previousMessages = await step.run("get-previous-messages", async () => {
+    const formattedMessages: Message[] = []
+    const messages = await prisma.message.findMany({
+      where: {
+        projectId: event.data.projectId,
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+    })
+
+    for (const message of messages) {
+      formattedMessages.push({
+        role: message.role === "ASSISTANT" ? "assistant" : "user",
+        content: message.content,
+        type: "text",
+      })
+    }
+    return formattedMessages
+  })
+
+  const state = await createState<AgentState>(
+    {
+      summary: "",
+      files: {},
+    },
+    {
+      messages: previousMessages,
+    }
+  )
 
   const agent = createAgent<AgentState>({
     name: "Coding Agent",
@@ -143,6 +174,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     name: "coding-agent-network",
     agents: [agent],
     maxIter: 15,
+    defaultState: state,
     defaultRouter: ({network, callCount}) => {
       console.log(` --- Iteration #${callCount} ---`)
       const summary = network?.state.data.summary
@@ -155,8 +187,28 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     },
   })
 
-  const result = await network.run(event.data.value)
-  console.log(result)
+  const result = await network.run(event.data.value, {state: state})
+
+  const fragmentTitleGenerator = createAgent({
+    name: "Fragment Title Generator",
+    description: "Generates a title for the fragment",
+    system: FRAGMENT_TITLE_PROMPT,
+    model: openai({
+      model: "gpt-4o",
+    }),
+  })
+
+  const responseGenerator = createAgent({
+    name: "response-generator",
+    description: "A response generator",
+    system: RESPONSE_PROMPT,
+    model: openai({
+      model: "gpt-4o",
+    }),
+  })
+
+  const {output: fragmentTitleOutput} = await fragmentTitleGenerator.run(result.state.data.summary)
+  const {output: responseOutput} = await responseGenerator.run(result.state.data.summary)
 
   const isError = !result.state.data.summary || Object.keys(result.state.data.files || {}).length === 0
 
@@ -182,13 +234,13 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
       return await prisma.message.create({
         data: {
           projectId: event.data.projectId,
-          content: result.state.data.summary,
+          content: parseAgentOutput(responseOutput),
           role: "ASSISTANT",
           type: "RESULT",
           fragment: {
             create: {
               sandboxUrl,
-              title: "Sandbox",
+              title: parseAgentOutput(fragmentTitleOutput, "frament"),
               files: result.state.data.files,
             },
           },

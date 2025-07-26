@@ -67,7 +67,13 @@ const MessageForm = ({projectId}: {projectId: string}) => {
     <Form {...form}>
       {showUsage && <Usage points={usageStatus?.remainingPoints} msBeforeNext={usageStatus?.msBeforeNext} />}
       <form onSubmit={form.handleSubmit(onSubmit)} className='w-full'>
-        <div className={cn("relative border p-4 pt-1 rounded-xl dark:bg-sidebar transition-all", isFocused && "shadow-xs", showUsage && "rounded-t-none")}>
+        <div
+          className={cn(
+            "relative border p-4 pt-1 rounded-xl bg-sidebar dark:bg-sidebar transition-all",
+            isFocused && "shadow-xs",
+            showUsage && "rounded-t-none"
+          )}
+        >
           <FormField
             control={form.control}
             name='value'

@@ -13,3 +13,14 @@ export function lastAssistantTextMessageContext(result: AgentResult) {
 
   return message?.content ? (typeof message.content === "string" ? message.content : message.content.map((content) => content.text).join("")) : undefined
 }
+
+export const parseAgentOutput = (value: Message[], type: "frament" | "response" = "response") => {
+  const output = value[0]
+  if (output.type !== "text") {
+    return type === "frament" ? "Fragment" : "Here's what I built for you."
+  }
+  if (Array.isArray(output.content)) {
+    return output.content.map((c) => c.text).join(" ")
+  }
+  return output.content
+}
