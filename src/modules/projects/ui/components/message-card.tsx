@@ -62,7 +62,7 @@ const AssistantMessage = ({content, fragment, createdAt, isActiveFragment, onFra
         {/* TODO: Add logo */}
         <Image src='/logo.svg' alt='logo' width={20} height={20} className='shrink-0' />
 
-        <span className='text-sm font-medium'>Vibe</span>
+        <span className='text-sm font-medium'>Crawl</span>
         <span className='text-xs  text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 font-medium'>
           {format(createdAt, "HH:mm  'on' MMM dd, yyyy")}
         </span>

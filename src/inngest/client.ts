@@ -1,6 +1,6 @@
 import {Inngest} from "inngest"
 
 export const inngest = new Inngest({
-  id: "vibe-ai-development",
-  name: "Vibe AI Development",
+  id: "crawl-ai-development",
+  name: "Crawl AI Development",
 })

@@ -35,8 +35,8 @@ const MessageLoading = () => {
   return (
     <div className='flex flex-col group px-2 pb-4'>
       <div className='flex items-center gap-2 pl-2 mb-2'>
-        <Image src='/logo.svg' alt='Vibe' width={20} height={20} className='shrink-0' />
-        <span className='text-sm font-medium'>Vibe</span>
+        <Image src='/logo.svg' alt='Crawl' width={20} height={20} className='shrink-0' />
+        <span className='text-sm font-medium'>Crawl</span>
       </div>
       <div className='pl-8.5 flex flex-col gap-y-4'>
         <ShimmerMessages />

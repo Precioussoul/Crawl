@@ -19,8 +19,8 @@ const Navbar = () => {
     >
       <div className='max-w-5xl mx-auto w-full flex justify-between items-center'>
         <Link href='/' className='flex items-center gap-2'>
-          <Image src='/logo.svg' alt='Vibe' width={32} height={32} className='object-contain' />
-          <span className='text-lg font-semibold'>Vibe</span>
+          <Image src='/logo.svg' alt='Crawl' width={32} height={32} className='object-contain' />
+          <span className='text-lg font-semibold'>Crawl</span>
         </Link>
         <SignedOut>
           <div className='flex gap-2'>
