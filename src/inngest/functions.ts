@@ -1,7 +1,7 @@
 import {inngest} from "./client"
 import {createNetwork, createTool, createAgent, openai, type Tool, Message, createState} from "@inngest/agent-kit"
 import {Sandbox} from "@e2b/code-interpreter"
-import {getSandbox, lastAssistantTextMessageContext, parseAgentOutput} from "./utils"
+import {getSandbox, lastAssistantTextMessageContext, parseAgentOutput, SANDBOX_TIMEOUT} from "./utils"
 import z from "zod"
 import {prisma} from "@/lib/db"
 import {PROMPT, FRAGMENT_TITLE_PROMPT, RESPONSE_PROMPT} from "@/prompts"
@@ -14,8 +14,10 @@ interface AgentState {
 export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {event: "code-agent/run"}, async ({event, step}) => {
   const sandboxId = await step.run("get-sandbox-id", async () => {
     const sandbox = await Sandbox.create("vibe-ai-nextjs-dev")
+    await sandbox.setTimeout(SANDBOX_TIMEOUT)
     return sandbox.sandboxId
   })
+
   const sandboxStatus = await step.run("get-sandbox-status", async () => {
     const sandbox = await Sandbox.connect(sandboxId)
     return sandbox.isRunning()
@@ -32,6 +34,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
       orderBy: {
         createdAt: "desc",
       },
+      take: 5,
     })
 
     for (const message of messages) {
@@ -41,7 +44,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
         type: "text",
       })
     }
-    return formattedMessages
+    return formattedMessages.reverse()
   })
 
   const state = await createState<AgentState>(
@@ -194,7 +197,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     description: "Generates a title for the fragment",
     system: FRAGMENT_TITLE_PROMPT,
     model: openai({
-      model: "gpt-4o",
+      model: "gpt-3.5-turbo",
     }),
   })
 
@@ -203,7 +206,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     description: "A response generator",
     system: RESPONSE_PROMPT,
     model: openai({
-      model: "gpt-4o",
+      model: "gpt-3.5-turbo",
     }),
   })
 

@@ -24,3 +24,5 @@ export const parseAgentOutput = (value: Message[], type: "frament" | "response" 
   }
   return output.content
 }
+
+export const SANDBOX_TIMEOUT = 60_000 * 10 * 3
