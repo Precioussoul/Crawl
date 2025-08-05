@@ -29,6 +29,7 @@ export const messagesRouter = createTRPCRouter({
       z.object({
         value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
         projectId: z.string().min(1, {message: "Project ID is required"}),
+        user_openai_api_key: z.string().min(1, {message: "User OpenAI API key is required"}),
       })
     )
     .mutation(async ({input, ctx}) => {
@@ -41,6 +42,10 @@ export const messagesRouter = createTRPCRouter({
 
       if (!exisitngProject) {
         throw new TRPCError({code: "NOT_FOUND", message: "Project not found"})
+      }
+
+      if (!input.user_openai_api_key) {
+        throw new TRPCError({code: "BAD_REQUEST", message: "User OpenAI API key is required"})
       }
 
       try {
@@ -62,7 +67,7 @@ export const messagesRouter = createTRPCRouter({
         },
       })
 
-      await inngest.send({name: "code-agent/run", data: {value: input.value, projectId: input.projectId}})
+      await inngest.send({name: "code-agent/run", data: {value: input.value, projectId: input.projectId, user_openai_api_key: input.user_openai_api_key}})
 
       return createdMessage
     }),

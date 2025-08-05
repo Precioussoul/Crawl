@@ -13,6 +13,7 @@ import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query"
 import {toast} from "sonner"
 import Usage from "./usage"
 import {useRouter} from "next/navigation"
+import {OPENAI_API_LOCAL_STORAGE_KEY} from "@/constant"
 
 const schema = z.object({
   value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
@@ -22,6 +23,7 @@ const MessageForm = ({projectId}: {projectId: string}) => {
   const trpc = useTRPC()
   const queryclient = useQueryClient()
   const router = useRouter()
+  const user_openai_api_key = localStorage.getItem(OPENAI_API_LOCAL_STORAGE_KEY) || ""
 
   const {data: usageStatus} = useQuery(trpc.usage.status.queryOptions())
 
@@ -45,6 +47,11 @@ const MessageForm = ({projectId}: {projectId: string}) => {
         if (error?.data?.code === "TOO_MANY_REQUESTS") {
           router.push("/pricing")
         }
+
+        if (error?.data?.code === "BAD_REQUEST") {
+          toast.error("User OpenAI API key is required")
+          router.push("/")
+        }
       },
     })
   )
@@ -53,6 +60,7 @@ const MessageForm = ({projectId}: {projectId: string}) => {
     await createMessage.mutateAsync({
       projectId,
       value: values.value,
+      user_openai_api_key,
     })
   }
 

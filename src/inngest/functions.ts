@@ -66,6 +66,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
       defaultParameters: {
         temperature: 0.1,
       },
+      apiKey: event.data.user_openai_api_key,
     }),
     tools: [
       // terminal use
@@ -198,6 +199,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     system: FRAGMENT_TITLE_PROMPT,
     model: openai({
       model: "gpt-3.5-turbo",
+      apiKey: event.data.user_openai_api_key,
     }),
   })
 
@@ -207,6 +209,7 @@ export const codeAgentFunction = inngest.createFunction({id: "code-agent"}, {eve
     system: RESPONSE_PROMPT,
     model: openai({
       model: "gpt-3.5-turbo",
+      apiKey: event.data.user_openai_api_key,
     }),
   })
 
