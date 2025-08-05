@@ -17,6 +17,7 @@ import {useClerk} from "@clerk/nextjs"
 import {useCurrentTheme} from "@/hooks/use-current-theme"
 import {dark} from "@clerk/themes"
 import ApiKeyForm from "./apikey-form"
+import {OPENAI_API_LOCAL_STORAGE_KEY} from "@/constant"
 
 const schema = z.object({
   value: z.string().min(1, {message: "Message is required"}).max(10000, {message: "Message is too long"}),
@@ -30,7 +31,7 @@ const ProjectForm = () => {
   const currentTheme = useCurrentTheme()
   const [apiKey, setApiKey] = useState(() => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("openai-api-key") || ""
+      return localStorage.getItem(OPENAI_API_LOCAL_STORAGE_KEY) || ""
     }
     return ""
   })
