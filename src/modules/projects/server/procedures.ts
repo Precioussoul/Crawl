@@ -1,6 +1,6 @@
 import {inngest} from "@/inngest/client"
 import {prisma} from "@/lib/db"
-import {createTRPCRouter, baseProcedure, protectedProcedure} from "@/trpc/init"
+import {createTRPCRouter, protectedProcedure} from "@/trpc/init"
 import {z} from "zod"
 import {generateSlug} from "random-word-slugs"
 import {TRPCError} from "@trpc/server"
@@ -36,9 +36,14 @@ export const projectsRouter = createTRPCRouter({
     .input(
       z.object({
         value: z.string().min(1, {message: "Project name is required"}).max(10000, {message: "Project name is too long"}),
+        user_openai_api_key: z.string().min(1, {message: "User OpenAI API key is required"}),
       })
     )
     .mutation(async ({input, ctx}) => {
+      if (!input.user_openai_api_key) {
+        throw new TRPCError({code: "BAD_REQUEST", message: "User OpenAI API key is required"})
+      }
+
       const createdProject = await prisma.project.create({
         data: {
           userId: ctx.auth.userId,
@@ -55,7 +60,10 @@ export const projectsRouter = createTRPCRouter({
         },
       })
 
-      await inngest.send({name: "code-agent/run", data: {value: input.value, projectId: createdProject.id}})
+      await inngest.send({
+        name: "code-agent/run",
+        data: {value: input.value, projectId: createdProject.id, user_openai_api_key: input.user_openai_api_key},
+      })
 
       return createdProject
     }),
